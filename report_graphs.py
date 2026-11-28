@@ -257,7 +257,9 @@ def _stress_job(args):
     return {
         "patient": name, "bolus_mult": mult, "arm": arm, "TIR": st["TIR"], "TBR70": st["TBR"],
         "TBR54": 100 * float((df["BG"] < 54).mean()), "TAR": st["TAR"], "nadir": float(df["BG"].min()),
-        "glucagon_ug": float(df["glucagon"].sum() * dt), "rescues": ctrl.rescues,
+        "glucagon_ug": float(df["glucagon"].sum() * dt), "insulin_u": float(df["insulin"].sum() * dt),
+        "hours_simulated": (len(df) - 1) * dt / 60,  # < STRESS_HOURS if the run stopped early
+        "rescues": ctrl.rescues,
     }
 
 
@@ -435,6 +437,25 @@ def _mean_sd(df, value="BG"):
     return piv.mean(axis=1).where(full), piv.std(axis=1).where(full)
 
 
+def _insulin_note(curves):
+    """One sentence on the insulin given before the glucagon dose (the protocol's correction boluses)."""
+    if "bolus_u" not in curves:
+        return ""
+    b = curves.groupby("patient")["bolus_u"].first()
+    return (f"Insulin before the dose: mean {b.mean():.1f} U of correction bolus per patient "
+            f"(range {b.min():.1f}–{b.max():.1f} U), then basal only. ")
+
+
+def _per_day(df):
+    """Scale run totals to a 24 h day, so runs that stopped early are comparable."""
+    df = df.copy()
+    hours = df["hours_simulated"] if "hours_simulated" in df else float(STRESS_HOURS)
+    for col in ("glucagon_ug", "insulin_u"):
+        if col in df:
+            df[col] = df[col] * 24.0 / hours
+    return df
+
+
 def fig_dose_response(data, tags, out):
     fig, ax = plt.subplots(figsize=(8.5, 4.8))
     for ti, tag in enumerate(tags):
@@ -464,7 +485,8 @@ def fig_dose_response(data, tags, out):
     n = data[tags[0]]["dose_curves"].patient.nunique()
     ax.set_title("Glucose response to a subcutaneous glucagon dose after insulin-induced hypoglycemia", loc="left")
     _note(fig, f"n = {n} virtual patients" + (", mean ± SD" if len(tags) == 1 else ", mean") +
-          ". Reference markers are approximate peaks read off the figure (±10 mg/dl), not tabulated data.")
+          ". Doses are glucagon given at 0 min. " + _insulin_note(data[tags[0]]["dose_curves"]) +
+          "Reference markers are approximate peaks read off the figure (±10 mg/dl), not tabulated data.")
     _tight(fig)
     _save(fig, out, "01_dose_response.png")
 
@@ -476,14 +498,24 @@ def fig_cascade(curves, out, suffix="", dose=GATE_DOSE):
     g = curves[(curves.patient == patient) & (curves.dose_ug == dose)].sort_values("t_min")
     t = g.t_min.to_numpy()
     has_conc = bool(g.plasma_glucagon_pg_ml.notna().any())
-    n = 4 + int(has_conc)
+    n = 5 + int(has_conc)
     fig, axes = plt.subplots(n, 1, figsize=(8.5, 1.9 * n + 0.9), sharex=True)
     ax = iter(axes)
 
-    a = next(ax)  # pump flow
-    a.step(t, g.glucagon.fillna(0), where="post", color=BLUE)
-    a.set_ylabel("Pump flow\n(µg/min)")
+    a = next(ax)  # insulin delivery (basal only after the dose)
+    ins_u = g.insulin.dropna().to_numpy()  # U/min per sample; the final row has no action, so it is left out
+    a.step(t, g.insulin.ffill().to_numpy() * 60, where="post", color=BLUE)
+    a.set_ylabel("Insulin\n(U/h)")
+    a.set_ylim(0, max(ins_u.max() * 60 * 1.4, 0.5))
+    a.text(0.99, 0.88, f"mean {ins_u.mean() * 60:.2f} U/h · {ins_u.sum() * SAMPLE:.1f} U in {t[-1]:.0f} min",
+           transform=a.transAxes, ha="right", va="top", fontsize=8, color=INK2)
+
+    a = next(ax)  # glucagon pump flow
+    a.step(t, g.glucagon.ffill().to_numpy(), where="post", color=BLUE)
+    a.set_ylabel("Glucagon pump\nflow (µg/min)")
     a.set_ylim(bottom=0)
+    a.text(0.99, 0.88, f"{g.glucagon.dropna().sum() * SAMPLE:.0f} µg delivered",
+           transform=a.transAxes, ha="right", va="top", fontsize=8, color=INK2)
 
     a = next(ax)  # PK states
     a.plot(t, g.g0, color=BLUE, label="Depot (subcutaneous)")
@@ -560,7 +592,8 @@ def fig_peak_vs_dose(data, tags, out):
     fig.suptitle("Dose dependence of the glucagon response (mean, bars = min to max across patients)",
                  x=0.01, ha="left", fontsize=10, fontweight="bold")
     _note(fig, "Rise and area are measured against the matched 0 µg run of each patient. Time to peak excludes 0 µg. "
-               "The dotted line extrapolates the first tag's 100 µg response in proportion to dose.")
+               "The dotted line extrapolates the first tag's 100 µg response in proportion to dose. "
+               + _insulin_note(data[tags[0]]["dose_curves"]))
     _tight(fig, 0.95)
     _save(fig, out, "03_peak_vs_dose.png")
 
@@ -587,8 +620,9 @@ def fig_insulin_gate(data, tags, out):
                 a2.fill_between(dm.index, dm - s, dm + s, color=MULT_COLORS[m], alpha=0.12, lw=0)
             if ti == 0:
                 i_mu = dose.groupby("patient").insulin_at_dose_mU_l.first().mean()
+                bolus = dose.groupby("patient").bolus_u.first().mean() if "bolus_u" in dose else float("nan")
                 mult_handles.append(Line2D([], [], color=MULT_COLORS[m], lw=1.8,
-                                           label=f"{m:g}× correction bolus (plasma insulin at dose ≈ {i_mu:.0f} mU/l)"))
+                                           label=f"{m:g}× correction: {bolus:.1f} U given, plasma insulin at dose ≈ {i_mu:.0f} mU/l"))
     a2.axhline(0, color=AXIS, lw=0.8)
     a1.axhline(70, color=CRIT, lw=0.8)
     a1.set_title(f"Glucose after {GATE_DOSE} µg", loc="left")
@@ -608,14 +642,18 @@ def fig_insulin_gate(data, tags, out):
 
 
 def fig_stress(data, tags, out):
-    base = data[tags[0]]["stress"]
+    base = _per_day(data[tags[0]]["stress"])
     series = [("Insulin only", MUTED, base[base.arm == "insulin_only"])]
     for ti, tag in enumerate(tags):
-        s = data[tag]["stress"]
+        s = _per_day(data[tag]["stress"])
         series.append((f"{tag}" if len(tags) > 1 else "Insulin + glucagon rescue", TAG_COLORS[ti], s[s.arm == "glucagon"]))
     metrics = [("TBR70", "Time below 70 mg/dl (%)"), ("TBR54", "Time below 54 mg/dl (%)"),
                ("nadir", "Lowest glucose (mg/dl)"), ("glucagon_ug", "Glucagon delivered (µg/day)")]
-    fig, axes = plt.subplots(1, 4, figsize=(13, 3.9))
+    # runs made before insulin totals were recorded have no insulin_u column
+    lacking = [t for t in tags if "insulin_u" not in data[t]["stress"]]
+    if not lacking:
+        metrics.append(("insulin_u", "Insulin delivered (U/day)"))
+    fig, axes = plt.subplots(1, len(metrics), figsize=(3.25 * len(metrics), 3.9))
     ns = len(series)
     w = min(0.16, 0.7 / ns)
     for ax, (col, label) in zip(axes, metrics):
@@ -639,7 +677,9 @@ def fig_stress(data, tags, out):
     n = series[0][2].patient.nunique()
     fig.suptitle(f"Closed-loop stress test: {STRESS_HOURS} h, 3 meals, increasing insulin overdose (bars = mean, dots = patients)",
                  x=0.01, ha="left", fontsize=10, fontweight="bold")
-    _note(fig, f"n = {n} virtual patients. Rescue: 150 µg when CGM < 75 mg/dl, 90 min cooldown. The insulin-only arm is taken from the first tag.")
+    _note(fig, f"n = {n} virtual patients. Rescue: 150 µg when CGM < 75 mg/dl, 90 min cooldown. "
+               "Delivered amounts are scaled to 24 h. The insulin-only arm is taken from the first tag."
+               + (f" Insulin totals were not recorded for: {', '.join(lacking)}." if lacking else ""))
     _tight(fig, 0.94)
     _save(fig, out, "05_stress_test.png")
 
@@ -652,8 +692,11 @@ def fig_rescue_trace(df, out, tag):
     carbs = df["CHO"].iloc[:-1].fillna(0).to_numpy() * dt
     gl = df["glucagon"].iloc[:-1].fillna(0).to_numpy()
     glc = df["glucagon_cmd"].iloc[:-1].fillna(0).to_numpy()
-    fig, (a_bg, a_in, a_gl, a_ch) = plt.subplots(4, 1, figsize=(10, 8), sharex=True,
-                                                  gridspec_kw={"height_ratios": [3, 1.2, 1.2, 1]})
+    hours = len(ts) * dt / 60
+    cum_ins = np.cumsum(df["insulin"].iloc[:-1].fillna(0).to_numpy() * dt)  # U given so far
+    cum_gl = np.cumsum(gl * dt)                                              # ug given so far
+    fig, (a_bg, a_in, a_ci, a_gl, a_cg, a_ch) = plt.subplots(
+        6, 1, figsize=(10, 10.5), sharex=True, gridspec_kw={"height_ratios": [3, 1.2, 0.9, 1.2, 0.9, 1]})
     a_bg.axhspan(70, 180, color=MUTED, alpha=0.12, lw=0)
     a_bg.plot(t, df["BG"], color=BLUE, label="True glucose")
     a_bg.plot(t, df["CGM"], color=ORANGE, lw=1.2, label="CGM")
@@ -664,11 +707,23 @@ def fig_rescue_trace(df, out, tag):
     a_in.set_yscale("symlog", linthresh=1)
     a_in.set_ylim(bottom=0)
     a_in.set_ylabel("Insulin (U/h)")
+    a_ci.plot(ts, cum_ins, color=BLUE)
+    a_ci.set_ylim(bottom=0)
+    a_ci.set_ylabel("Insulin given (U)")
+    a_ci.text(0.01, 0.88, f"total {cum_ins[-1]:.1f} U · mean {cum_ins[-1] / hours:.2f} U/h",
+              transform=a_ci.transAxes, ha="left", va="top", fontsize=8, color=INK2)
     a_gl.step(ts, glc, where="post", color=MUTED, ls="--", lw=1.2, label="Commanded")
     a_gl.step(ts, gl, where="post", color=ORANGE, label="Delivered")
     a_gl.set_ylim(bottom=0)
     a_gl.set_ylabel("Glucagon (µg/min)")
     a_gl.legend(loc="upper left", ncol=2)  # rescues happen late in the day, so the left side is empty
+    n_resc = sum(1 for i in range(len(ts)) if gl[i] > 0 and (i == 0 or gl[i - 1] <= 0))
+    a_cg.plot(ts, cum_gl, color=ORANGE)
+    a_cg.set_ylim(bottom=0)
+    a_cg.set_ylabel("Glucagon given (µg)")
+    a_cg.text(0.01, 0.88, f"total {cum_gl[-1]:.0f} µg in {n_resc} rescue(s)"
+              + (f" · mean {cum_gl[-1] / n_resc:.0f} µg per rescue" if n_resc else ""),
+              transform=a_cg.transAxes, ha="left", va="top", fontsize=8, color=INK2)
     a_ch.bar(ts, carbs, width=dt / 60, align="edge", color=ORANGE)
     a_ch.set_ylabel("Carbs (g/sample)")
     a_ch.set_xlabel("Hours")
