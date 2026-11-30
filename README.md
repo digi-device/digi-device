@@ -1,5 +1,36 @@
 # digi-device
 
+## Repo Structure
+
+```text
+digi-device/
+│
+├── 📁 baselines/          Snapshots in time of old models
+├── 📁 data/               Downloaded input data for the simulation (gitignored)
+├── 📁 database/           SQLite connection for the portal
+├── 📁 device/             Future Pico 2W code: follows protocol/, runs pumps, sends data to host
+├── 📁 host/               Web backend (API of sorts): talks to Pico via protocol/, saves data to interface/
+├── 📁 interface/          Portal web pages and routes
+├── 📁 kaggle-dataset/     Extra data to demonstrate simulator validity, not needed for sim testing
+├── 📁 personalization/    Profile tuning from user history
+├── 📁 protocol/           Source of truth for communications
+├── 📁 results/            Simulation output (gitignored)
+├── 📁 sim/                Vendored simglucose simulator
+├── 📁 tests/              Simulator and portal tests
+├── 📁 users/              Accounts and login
+│
+├── run_sim.py          Main entry point: runs a simulation
+├── report_graphs.py    Entry point: report graphs and baseline comparisons
+├── main.py             Entry point: starts the web portal
+├── config.py           Helper used by the entry points
+├── carb_reporting.py   Helper used by the entry points
+└── simulation_import.py  Helper used by the entry points
+```
+
+📁 = folder, = file.
+
+Primary starting points: `run_sim.py` (simulate), `report_graphs.py` (report figures) and `main.py` (web portal).
+
 ## Setup
 
 Run these from the root
