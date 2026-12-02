@@ -16,16 +16,16 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from carb_reporting import CarbReporting
 
-import matplotlib
-import matplotlib.pyplot as plt
+import matplotlib                   # pylint: disable=wrong-import-order
+import matplotlib.pyplot as plt     # pylint: disable=wrong-import-order
 
-from simglucose.actuator.pump import InsulinPump, PumpConfig, PumpModel
-from simglucose.controller.basal_bolus_ctrller import BBController
-from simglucose.patient.t1dpatient import GLUCAGON_MODELS, T1DPatient
-from simglucose.sensor.cgm import CGMSensor
-from simglucose.simulation.dual_env import DualAction, DualHormoneEnv
-from simglucose.simulation.env import T1DSimEnv
-from simglucose.simulation.scenario import CustomScenario
+from simglucose.actuator.pump import InsulinPump, PumpConfig, PumpModel     # pylint: disable=wrong-import-order
+from simglucose.controller.basal_bolus_ctrller import BBController          # pylint: disable=wrong-import-order
+from simglucose.patient.t1dpatient import GLUCAGON_MODELS, T1DPatient       # pylint: disable=wrong-import-order
+from simglucose.sensor.cgm import CGMSensor                                 # pylint: disable=wrong-import-order
+from simglucose.simulation.dual_env import DualAction, DualHormoneEnv       # pylint: disable=wrong-import-order
+from simglucose.simulation.env import T1DSimEnv                             # pylint: disable=wrong-import-order
+from simglucose.simulation.scenario import CustomScenario                   # pylint: disable=wrong-import-order
 
 RESULTS_DIR = Path(__file__).parent / "results"
 LOW, HIGH = 70, 180  # target range, mg/dL
