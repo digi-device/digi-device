@@ -1,0 +1,11 @@
+# Fields every message carries, followed by that message's own fields, then crc.
+# Validated against meta.schema.json#/$defs/envelope
+doc: Order on the wire is the order listed here; message data goes between type and crc.
+fields:
+  - {name: protocol,  type: u8,    doc: "Protocol version, see protocol.yaml"}
+  - {name: device_id, type: bytes, size: 8}
+  - {name: boot,      type: u32,   doc: "Boot counter, incremented at every reset"}
+  - {name: seq,       type: u32,   doc: "Per-stream sequence number within a boot"}
+  - {name: ts,        type: u32,   unit: s, doc: "Device clock; epoch seconds once synced, otherwise uptime in this boot"}
+  - {name: type,      type: u8,    doc: "Message type id from host_to_device.yaml or device_to_host.yaml"}
+  - {name: crc,       type: u32,   doc: "CRC-32 over every preceding byte"}

@@ -13,7 +13,7 @@ digi-device/
 ├── 📁 interface/          Portal web pages and routes
 ├── 📁 kaggle-dataset/     Extra data to demonstrate simulator validity, not needed for sim testing
 ├── 📁 personalization/    Profile tuning from user history
-├── 📁 protocol/           Source of truth for communications
+├── 📁 protocol/           Source of truth for communications (YAML schema, no code yet)
 ├── 📁 results/            Simulation output (gitignored)
 ├── 📁 sim/                Vendored simglucose simulator
 ├── 📁 tests/              Simulator and portal tests

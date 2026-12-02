@@ -1,0 +1,74 @@
+# Fixed-size binary records stored in device flash. Offsets are in bytes.
+# Validated against meta.schema.json#/$defs/records
+
+sample_record:
+  size: 16
+  tier: 1
+  doc: Raw sample, about every 10 s, kept 24 h
+  fields:
+    - {name: ts,         type: u32, offset: 0,  unit: s}
+    - {name: ph,         type: u16, offset: 4,  scale: 0.001, unit: pH}
+    - {name: acid_ul,    type: u16, offset: 6,  unit: uL}
+    - {name: base_ul,    type: u16, offset: 8,  unit: uL}
+    - {name: flags,      type: u8,  offset: 10}
+    - {name: mode,       type: enum, enum: mode, offset: 11}
+    - {name: config_rev, type: u16, offset: 12}
+    - {name: reserved,   type: bytes, size: 2, offset: 14}
+
+sample_minute_record:
+  size: 20
+  tier: 2
+  doc: One-minute bucket, kept 7 days. Dose amounts are exact sums, pH is mean/min/max.
+  fields:
+    - {name: ts,       type: u32, offset: 0,  unit: s}
+    - {name: ph_mean,  type: u16, offset: 4,  scale: 0.001, unit: pH}
+    - {name: ph_min,   type: u16, offset: 6,  scale: 0.001, unit: pH}
+    - {name: ph_max,   type: u16, offset: 8,  scale: 0.001, unit: pH}
+    - {name: acid_ul,  type: u32, offset: 10, unit: uL}
+    - {name: base_ul,  type: u32, offset: 14, unit: uL}
+    - {name: reserved, type: bytes, size: 2, offset: 18}
+
+sample_hour_record:
+  size: 20
+  tier: 3
+  doc: One-hour bucket, kept 90 days. Same layout as the minute bucket.
+  fields:
+    - {name: ts,       type: u32, offset: 0,  unit: s}
+    - {name: ph_mean,  type: u16, offset: 4,  scale: 0.001, unit: pH}
+    - {name: ph_min,   type: u16, offset: 6,  scale: 0.001, unit: pH}
+    - {name: ph_max,   type: u16, offset: 8,  scale: 0.001, unit: pH}
+    - {name: acid_ul,  type: u32, offset: 10, unit: uL}
+    - {name: base_ul,  type: u32, offset: 14, unit: uL}
+    - {name: reserved, type: bytes, size: 2, offset: 18}
+
+dose_record:
+  size: 12
+  doc: Every dose, never thinned
+  fields:
+    - {name: ts,          type: u32, offset: 0, unit: s}
+    - {name: volume_ul,   type: u16, offset: 4, scale: 0.1, unit: uL}
+    - {name: duration_ms, type: u16, offset: 6, unit: ms}
+    - {name: pump,        type: enum, enum: pump, offset: 8}
+    - {name: reserved,    type: bytes, size: 3, offset: 9}
+
+fault_record:
+  size: 16
+  doc: Kept until a commit covers it
+  fields:
+    - {name: first_ts, type: u32, offset: 0, unit: s}
+    - {name: last_ts,  type: u32, offset: 4, unit: s}
+    - {name: count,    type: u16, offset: 8}
+    - {name: code,     type: enum, enum: fault, offset: 10}
+    - {name: reserved, type: bytes, size: 1, offset: 11}
+    - {name: boot,     type: u32, offset: 12}
+
+audit_record:
+  size: 12
+  doc: Kept until a commit covers it
+  fields:
+    - {name: ts,          type: u32, offset: 0, unit: s}
+    - {name: event,       type: enum, enum: audit_event, offset: 4}
+    - {name: author_role, type: enum, enum: role, offset: 5}
+    - {name: config_rev,  type: u16, offset: 6}
+    - {name: detail,      type: u16, offset: 8}
+    - {name: reserved,    type: bytes, size: 2, offset: 10}

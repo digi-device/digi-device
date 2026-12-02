@@ -1,0 +1,64 @@
+# Named values. Ids are permanent: never reuse or renumber.
+# Validated against meta.schema.json#/$defs/enums
+
+mode:                       # read at reset only
+  - {id: 0, name: run,    doc: "Closed-loop dosing"}
+  - {id: 1, name: test,   doc: "Manual pumps, raw data streamed continuously"}
+  - {id: 2, name: replay, doc: "Logged data fed through the controller"}
+
+stream:                     # each stream has its own seq counter and log
+  - {id: 0, name: samples}
+  - {id: 1, name: doses}
+  - {id: 2, name: faults}
+  - {id: 3, name: audits}
+
+pump:
+  - {id: 0, name: acid}
+  - {id: 1, name: base}
+
+role:                       # who authored a config
+  - {id: 0, name: user}
+  - {id: 1, name: professional}
+
+command_action:
+  - {id: 0, name: set_rates,      doc: "Apply the pump rates in this command"}
+  - {id: 1, name: start}
+  - {id: 2, name: stop}
+  - {id: 3, name: emergency_stop, doc: "Stop both pumps and enter safe state"}
+  - {id: 4, name: reset,          doc: "Reboot; mode is re-read at reset"}
+
+ack_status:
+  - {id: 0, name: ok}
+  - {id: 1, name: bad_crc}
+  - {id: 2, name: bad_signature}
+  - {id: 3, name: replayed_counter}
+  - {id: 4, name: out_of_range}
+  - {id: 5, name: unknown_type}
+  - {id: 6, name: busy}
+  - {id: 7, name: not_permitted, doc: "Violates an absolute hardware limit"}
+
+reset_reason:
+  - {id: 0, name: power_on}
+  - {id: 1, name: watchdog}
+  - {id: 2, name: brownout}
+  - {id: 3, name: command}
+  - {id: 4, name: fault}
+
+fault:                      # severity decides the safe-state response
+  - {id: 1,  name: probe_disconnected, severity: critical, doc: "Probe reads outside valid range"}
+  - {id: 2,  name: probe_unstable,     severity: warning,  doc: "Noise above threshold"}
+  - {id: 3,  name: pump_acid_stall,    severity: critical}
+  - {id: 4,  name: pump_base_stall,    severity: critical}
+  - {id: 5,  name: ph_below_hard_stop, severity: critical}
+  - {id: 6,  name: ph_above_hard_stop, severity: critical}
+  - {id: 7,  name: dose_limit_reached, severity: warning,  doc: "Max dose per hour hit"}
+  - {id: 8,  name: link_lost,          severity: warning,  doc: "Heartbeat missed; running on stored config"}
+  - {id: 9,  name: storage_full,       severity: info,     doc: "Oldest data being overwritten"}
+  - {id: 10, name: flash_error,        severity: critical}
+  - {id: 11, name: bad_config,         severity: warning,  doc: "Config rejected; kept previous"}
+
+audit_event:
+  - {id: 0, name: config_applied}
+  - {id: 1, name: reset}
+  - {id: 2, name: safety_action, doc: "Device limited or stopped dosing on its own"}
+  - {id: 3, name: calibration_done}

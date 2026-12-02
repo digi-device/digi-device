@@ -1,0 +1,71 @@
+# Messages the host sends. Ids are permanent.
+# ack and heartbeat share ids with device_to_host.yaml.
+# Validated against meta.schema.json#/$defs/messages
+
+command:
+  id: 0x01
+  rate: On change
+  doc: Pump control. Signed so the device can reject unauthorised commands.
+  fields:
+    - {name: action,    type: enum, enum: command_action}
+    - {name: acid_rate, type: u16,  unit: uL/min}
+    - {name: base_rate, type: u16,  unit: uL/min}
+    - {name: counter,   type: u32,  doc: "Strictly increasing; replays are rejected"}
+    - {name: signature, type: bytes, size: 32, doc: "HMAC-SHA256"}
+
+config:
+  id: 0x02
+  rate: On change
+  doc: Stored in flash by the device. Mode is read at reset only.
+  fields:
+    - {name: mode,          type: enum, enum: mode, doc: "Takes effect at next reset"}
+    - {name: profile_id,    type: u8}
+    - {name: target_ph,     type: u16, scale: 0.001, unit: pH, min: 0, max: 14}
+    - {name: tolerance_ph,  type: u16, scale: 0.001, unit: pH, min: 0, max: 14}
+    - {name: hard_stop_low, type: u16, scale: 0.001, unit: pH, min: 0, max: 14}
+    - {name: hard_stop_high, type: u16, scale: 0.001, unit: pH, min: 0, max: 14}
+    - {name: max_dose_ul_per_hour, type: u32, unit: uL}
+    - {name: gain_kp,       type: f32}
+    - {name: gain_ki,       type: f32}
+    - {name: config_rev,    type: u16}
+    - {name: author_role,   type: enum, enum: role}
+    - {name: counter,       type: u32}
+    - {name: signature,     type: bytes, size: 32, doc: "HMAC-SHA256"}
+
+time_sync:
+  id: 0x03
+  rate: At connect
+  doc: Host side of the four-timestamp exchange. Device answers with time_sync_reply.
+  fields:
+    - {name: exchange, type: u8,  doc: "Exchange number, 0 upward"}
+    - {name: t0,       type: u64, unit: us, doc: "Host clock when sent"}
+
+pull:
+  id: 0x04
+  rate: During sync
+  fields:
+    - {name: stream,    type: enum, enum: stream}
+    - {name: boot,      type: u32}
+    - {name: first_seq, type: u32}
+    - {name: last_seq,  type: u32}
+
+commit:
+  id: 0x05
+  rate: End of sync
+  doc: Device may delete everything up to and including up_to_seq.
+  fields:
+    - {name: stream,    type: enum, enum: stream}
+    - {name: boot,      type: u32}
+    - {name: up_to_seq, type: u32}
+
+ack:
+  id: 0x7E
+  rate: Per message
+  fields:
+    - {name: ref_seq, type: u32}
+    - {name: status,  type: enum, enum: ack_status}
+
+heartbeat:
+  id: 0x7F
+  rate: Every few seconds
+  fields: []

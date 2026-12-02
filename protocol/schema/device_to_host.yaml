@@ -1,0 +1,107 @@
+# Messages the device sends. Ids are permanent.
+# ack and heartbeat share ids with host_to_device.yaml.
+# Validated against meta.schema.json#/$defs/messages
+
+sample:
+  id: 0x10
+  stream: samples
+  rate: About 1 Hz live
+  fields:
+    - {name: ph,      type: u16, scale: 0.001, unit: pH, min: 0, max: 14}
+    - {name: acid_ul, type: u16, unit: uL, doc: "Acid delivered since previous sample"}
+    - {name: base_ul, type: u16, unit: uL, doc: "Base delivered since previous sample"}
+    - {name: flags,   type: u8,  doc: "bit0 stirrer on, bit1 acid pump on, bit2 base pump on, bit3 dose limit active, bit4 clock not synced"}
+
+dose:
+  id: 0x11
+  stream: doses
+  rate: Per dose
+  doc: Exact volume of every dose. Never averaged or thinned.
+  fields:
+    - {name: pump,        type: enum, enum: pump}
+    - {name: volume_ul,   type: u16,  scale: 0.1, unit: uL}
+    - {name: duration_ms, type: u16,  unit: ms}
+
+fault:
+  id: 0x12
+  stream: faults
+  rate: On event, and all stored on sync
+  doc: Stays in the device fault log until a commit covers it.
+  fields:
+    - {name: code,     type: enum, enum: fault}
+    - {name: count,    type: u16}
+    - {name: first_ts, type: u32, unit: s}
+    - {name: last_ts,  type: u32, unit: s}
+
+status:
+  id: 0x13
+  rate: At connect and periodically
+  fields:
+    - {name: mode,           type: enum, enum: mode}
+    - {name: config_rev,     type: u16}
+    - {name: uptime_s,       type: u32,  unit: s}
+    - {name: reset_reason,   type: enum, enum: reset_reason}
+    - {name: fw_major,       type: u8}
+    - {name: fw_minor,       type: u8}
+    - {name: fw_patch,       type: u8}
+    - {name: storage_free_pct, type: u8, min: 0, max: 100}
+    - {name: clock_synced,   type: bool}
+
+calibration:
+  id: 0x14
+  rate: When calibrated
+  fields:
+    - {name: calibrated_ts, type: u32, unit: s}
+    - {name: point_count,   type: u8,  min: 1, max: 3}
+    - {name: buf1_ph,       type: u16, scale: 0.001, unit: pH}
+    - {name: buf1_mv,       type: i16, scale: 0.1,   unit: mV}
+    - {name: buf2_ph,       type: u16, scale: 0.001, unit: pH}
+    - {name: buf2_mv,       type: i16, scale: 0.1,   unit: mV}
+    - {name: buf3_ph,       type: u16, scale: 0.001, unit: pH}
+    - {name: buf3_mv,       type: i16, scale: 0.1,   unit: mV}
+    - {name: slope_pct,     type: u16, scale: 0.01,  unit: "%"}
+    - {name: offset_mv,     type: i16, scale: 0.1,   unit: mV}
+
+manifest:
+  id: 0x15
+  rate: Start of sync, one per stream
+  fields:
+    - {name: stream,    type: enum, enum: stream}
+    - {name: boot,      type: u32}
+    - {name: first_seq, type: u32}
+    - {name: last_seq,  type: u32}
+    - {name: count,     type: u32}
+    - {name: bytes,     type: u32}
+
+time_sync_reply:
+  id: 0x16
+  rate: At connect
+  fields:
+    - {name: exchange, type: u8}
+    - {name: t0,       type: u64, unit: us, doc: "Echo of host t0"}
+    - {name: t1,       type: u64, unit: us, doc: "Device clock when received"}
+    - {name: t2,       type: u64, unit: us, doc: "Device clock when replying"}
+
+audit:
+  id: 0x17
+  stream: audits
+  rate: On event, then deleted after commit
+  doc: Only what the host cannot know. Host-side changes live in the host audit log.
+  fields:
+    - {name: event,       type: enum, enum: audit_event}
+    - {name: config_rev,  type: u16}
+    - {name: author_role, type: enum, enum: role}
+    - {name: detail,      type: u16, doc: "Event specific, e.g. reset_reason or fault code"}
+
+ack:
+  id: 0x7E
+  rate: Per message
+  fields:
+    - {name: ref_seq, type: u32}
+    - {name: status,  type: enum, enum: ack_status}
+
+heartbeat:
+  id: 0x7F
+  rate: Every few seconds
+  fields:
+    - {name: uptime_s, type: u32, unit: s}

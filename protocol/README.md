@@ -49,6 +49,8 @@ Device to host:
 | `status` | Mode, config revision, uptime, reset reason, firmware version, free storage | At connect and periodically |
 | `calibration` | Probe calibration points, offsets, when done | When calibrated |
 | `manifest` | What the device holds per stream (first and last sequence, byte count) | Start of sync |
+| `time_sync_reply` | Device timestamps t0 (echo), t1, t2 for the four-timestamp exchange | At connect |
+| `audit` | Applied config revisions, resets, local safety actions (host keeps the full audit log) | On event |
 | `ack` / `error` | Message ID, success or reason for rejection | Per message |
 | `heartbeat` | Link alive | Every few seconds |
 
@@ -128,27 +130,19 @@ Rules: dose totals are exact sums, never averaged. Faults and dose events are ne
 5. Fault code list and severities.
 6. Exact record layouts and units.
 
-## 11. Schema and API
+## 11. Schema files
 
-The backend reads the YAML once at startup and builds the classes in memory. No Python files are generated.
+The YAML in `schema/` is the source of truth. No Python code lives in `protocol/` yet.
 
-| Path | What |
+| File | What |
 |---|---|
-| `schema/*.yaml` | Source of truth: constants, enums, envelope, messages, flash records |
+| `schema/protocol.yaml` | Version, byte order, CRC parameters |
+| `schema/enums.yaml` | Modes, streams, pumps, roles, actions, ack statuses, reset reasons, fault codes, audit events |
+| `schema/envelope.yaml` | Fields every message carries |
+| `schema/host_to_device.yaml`, `schema/device_to_host.yaml` | Messages in each direction |
+| `schema/records.yaml` | Fixed-size flash records |
 | `schema/meta.schema.json` | JSON Schema that validates the YAML |
-| `api/__init__.py` | Public entry point: `load_protocol()` |
-| `api/wire/loader.py` | Reads and checks the schema, builds enums and dataclasses |
-| `api/wire/codec.py`, `api/wire/frame.py` | Pack/unpack of fields, and envelope + CRC framing |
 
-```python
-from protocol.api import load_protocol
+Ids are permanent: never reuse or renumber them. Quote any `doc:` text that contains a comma inside a one-line `{...}` entry.
 
-proto = load_protocol()                      # once, at backend startup; raises SchemaError if the YAML is bad
-env = proto.Envelope(device_id=b"\x01" * 8, boot=1, seq=1, ts=0)
-sample = proto.device_to_host.Sample(ph=5.0, acid_ul=0, base_ul=0, flags=1)
-data = proto.encode(env, sample)
-env, msg = proto.decode(data, "device_to_host")
-proto.enums.Fault.PUMP_ACID_STALL            # enums are IntEnum; proto.severity maps faults to severity
-```
-
-Checks at load: JSON Schema, unique ids and names, enum and stream references, record offsets (no overlap or gaps), and the CRC check value. Tests: `tests/test_protocol_schema.py`, `tests/test_protocol_codec.py`. Needs `pip install -e ".[protocol]"` (pyyaml, jsonschema).
+Not built yet: the shared code that host and device import (MicroPython has no yaml, dataclasses or enum), and the host API that will live in `host/`.

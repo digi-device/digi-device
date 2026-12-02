@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meta.schema.json",
+  "title": "Protocol schema files",
+  "description": "Validates the YAML files in protocol/schema/. Each file kind has its own definition under $defs. Validate a file against one of: #/$defs/protocol, #/$defs/enums, #/$defs/envelope, #/$defs/messages, #/$defs/records. Uniqueness of ids and names cannot be expressed here; the generator tests check that.",
+  "oneOf": [
+    { "$ref": "#/$defs/protocol" },
+    { "$ref": "#/$defs/enums" },
+    { "$ref": "#/$defs/envelope" },
+    { "$ref": "#/$defs/messages" },
+    { "$ref": "#/$defs/records" }
+  ],
+
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "snake_case identifier"
+    },
+
+    "id8": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255,
+      "description": "Permanent numeric id. Never reuse or renumber."
+    },
+
+    "scalarType": {
+      "enum": ["bool", "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "enum", "bytes"]
+    },
+
+    "field": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name":    { "$ref": "#/$defs/name" },
+        "type":    { "$ref": "#/$defs/scalarType" },
+        "enum":    { "$ref": "#/$defs/name", "description": "Name of an enum in enums.yaml. Required when type is enum." },
+        "size":    { "type": "integer", "minimum": 1, "description": "Byte length. Required when type is bytes." },
+        "unit":    { "type": "string" },
+        "scale":   { "type": "number", "exclusiveMinimum": 0, "description": "Real value = stored value * scale" },
+        "min":     { "type": "number" },
+        "max":     { "type": "number" },
+        "default": {},
+        "offset":  { "type": "integer", "minimum": 0, "description": "Byte offset inside a fixed-size record" },
+        "doc":     { "type": "string" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "enum" } }, "required": ["type"] },
+          "then": { "required": ["enum"] } },
+        { "if": { "properties": { "type": { "const": "bytes" } }, "required": ["type"] },
+          "then": { "required": ["size"] } },
+        { "if": { "properties": { "type": { "not": { "const": "enum" } } }, "required": ["type"] },
+          "then": { "not": { "required": ["enum"] } } }
+      ]
+    },
+
+    "fieldList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/field" }
+    },
+
+    "protocol": {
+      "title": "protocol.yaml",
+      "type": "object",
+      "required": ["version", "byte_order", "crc"],
+      "additionalProperties": false,
+      "properties": {
+        "version":    { "type": "integer", "minimum": 1 },
+        "byte_order": { "enum": ["little", "big"] },
+        "crc": {
+          "type": "object",
+          "required": ["algorithm", "polynomial", "init", "reflect_in", "reflect_out", "xor_out"],
+          "additionalProperties": false,
+          "properties": {
+            "algorithm":   { "type": "string" },
+            "polynomial":  { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+            "init":        { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+            "reflect_in":  { "type": "boolean" },
+            "reflect_out": { "type": "boolean" },
+            "xor_out":     { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+            "check_value": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "CRC of the ASCII string 123456789, used by tests" }
+          }
+        },
+        "max_chunk_bytes": { "type": "integer", "minimum": 1 },
+        "doc":             { "type": "string" }
+      }
+    },
+
+    "enumItem": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id":       { "$ref": "#/$defs/id8" },
+        "name":     { "$ref": "#/$defs/name" },
+        "severity": { "enum": ["info", "warning", "critical"], "description": "Used by fault codes" },
+        "doc":      { "type": "string" }
+      }
+    },
+
+    "enums": {
+      "title": "enums.yaml",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "$ref": "#/$defs/enumItem" }
+      }
+    },
+
+    "envelope": {
+      "title": "envelope.yaml",
+      "type": "object",
+      "required": ["fields"],
+      "additionalProperties": false,
+      "properties": {
+        "doc":    { "type": "string" },
+        "fields": { "$ref": "#/$defs/fieldList" }
+      }
+    },
+
+    "message": {
+      "type": "object",
+      "required": ["id", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "id":     { "$ref": "#/$defs/id8" },
+        "stream": { "$ref": "#/$defs/name", "description": "Log stream this message belongs to, if any" },
+        "rate":   { "type": "string" },
+        "doc":    { "type": "string" },
+        "fields": { "$ref": "#/$defs/fieldList" }
+      }
+    },
+
+    "messages": {
+      "title": "host_to_device.yaml and device_to_host.yaml",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/message" }
+    },
+
+    "recordField": {
+      "allOf": [
+        { "$ref": "#/$defs/field" },
+        { "required": ["offset"] }
+      ]
+    },
+
+    "record": {
+      "type": "object",
+      "required": ["size", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "size":   { "type": "integer", "minimum": 1 },
+        "tier":   { "type": "integer", "minimum": 1 },
+        "doc":    { "type": "string" },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/recordField" }
+        }
+      }
+    },
+
+    "records": {
+      "title": "records.yaml",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/record" }
+    }
+  }
+}

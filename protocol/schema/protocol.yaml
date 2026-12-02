@@ -1,0 +1,12 @@
+# Protocol-wide constants. Validated against meta.schema.json#/$defs/protocol
+version: 1
+byte_order: little
+max_chunk_bytes: 4096   # one flash page per chunk
+crc:
+  algorithm: crc32      # IEEE 802.3, same as zlib.crc32
+  polynomial: 0x04C11DB7
+  init: 0xFFFFFFFF
+  reflect_in: true
+  reflect_out: true
+  xor_out: 0xFFFFFFFF
+  check_value: 0xCBF43926   # CRC of the ASCII string "123456789"
