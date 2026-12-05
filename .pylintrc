@@ -1,0 +1,3 @@
+[MAIN]
+# MicroPython modules exist only on the Pico
+ignored-modules=machine,utime

@@ -8,7 +8,7 @@ digi-device/
 ├── 📁 baselines/          Snapshots in time of old models
 ├── 📁 data/               Downloaded input data for the simulation (gitignored)
 ├── 📁 database/           SQLite connection for the portal
-├── 📁 device/             Future Pico 2W code: follows protocol/, runs pumps, sends data to host
+├── 📁 device/             Pico 2W code, flashed to board: follows protocol/, runs pumps, sends data to host
 ├── 📁 host/               Web backend (API of sorts): talks to Pico via protocol/, saves data to interface/
 ├── 📁 interface/          Portal web pages and routes
 ├── 📁 kaggle-dataset/     Extra data to demonstrate simulator validity, not needed for sim testing

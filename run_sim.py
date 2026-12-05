@@ -170,7 +170,7 @@ def plot_dual(df, patient_name, stats, rescues):
     ax_gl.legend(loc="upper right", fontsize=8)
     # mark the start of each glucagon dose on the glucose panel
     dosing = gl_ug_per_min > 0
-    for i in range(len(t)):
+    for i, _ in enumerate(t):
         if dosing[i] and (i == 0 or not dosing[i - 1]):
             ax_bg.axvline(t[i], color="tab:red", lw=1, ls=":")
 
@@ -179,7 +179,7 @@ def plot_dual(df, patient_name, stats, rescues):
         reported_g = df["CHO_reported"].iloc[:-1].fillna(0).values * dt
         ax_cho.step(t, reported_g, where="post", color="tab:blue", lw=1.5,
                     label="Reported carbs")
-        from matplotlib.patches import Patch
+        from matplotlib.patches import Patch # pylint: disable=import-outside-toplevel
         handles, labels = ax_cho.get_legend_handles_labels()
         ax_cho.legend([Patch(color="tab:orange", label="Actual carbs"), *handles],
                       ["Actual carbs", *labels], loc="upper right", fontsize=8)
@@ -204,6 +204,7 @@ class RescueController:
         self.threshold = threshold
         self.dose_ug = dose_ug
         self.cooldown = timedelta(minutes=cooldown_min)
+        self._last_dose = None
         self.reset()
 
     def reset(self):
